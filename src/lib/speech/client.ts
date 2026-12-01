@@ -4,10 +4,11 @@
  * Main-thread handle to the speech worker. One worker per tab, kept alive between recordings
  * so the model only loads once (and is cached by the browser after the first download).
  */
-import { MODELS, type Engine, type ModelName } from "./models";
+import { MODELS, pickMoonshine, type Engine, type ModelName } from "./models";
 import type { EmbedSkip } from "./embedSchedule";
 import { getConnectivity } from "@/lib/connectivity";
 import { isWebRecordingNow } from "@/lib/recordingFlag";
+import { isNativeApp } from "@/lib/nativeRecorder";
 
 type WorkerOut =
   | { type: "progress"; progress: number }
@@ -100,10 +101,18 @@ export function preferredModel(engine: Engine): ModelName {
   } catch {
     /* ignore */
   }
+  const nativeApp = isNativeApp();
+  if (nativeApp) {
+    try {
+      localStorage.removeItem(downgradeKey("moonshine")); // forget an old switch to Tiny
+    } catch {
+      /* ignore */
+    }
+  }
   const [stored, at] = (readStored(downgradeKey("moonshine")) ?? "").split("@");
-  if (stored === "moonshine-tiny" && Date.now() - Number(at || 0) < DOWNGRADE_TTL_MS) return "moonshine-tiny";
-  // Phones that report ≤2 GB of RAM (Chrome/Android only) start on Tiny straight away.
-  return mem !== undefined && mem <= 2 ? "moonshine-tiny" : "moonshine-base";
+  const rememberedTiny = stored === "moonshine-tiny" && Date.now() - Number(at || 0) < DOWNGRADE_TTL_MS;
+  // Phones that report ≤2 GB of RAM (Chrome/Android only) start on Tiny straight away, except in the app.
+  return pickMoonshine({ nativeApp, rememberedTiny, deviceMemoryGb: mem });
 }
 
 function getWorker(): Worker {
@@ -206,7 +215,7 @@ export function loadSpeechModel(
       }
     };
     w.addEventListener("message", onMsg);
-    w.postMessage({ type: "load", model: preferredModel(engine), language, slowRtf: opts.slowRtf, localOnly: getConnectivity() === "offline" });
+    w.postMessage({ type: "load", model: preferredModel(engine), language, slowRtf: opts.slowRtf ?? (isNativeApp() ? Infinity : undefined), localOnly: getConnectivity() === "offline" });
   });
   const settled = () => {
     loadingModel = false;
