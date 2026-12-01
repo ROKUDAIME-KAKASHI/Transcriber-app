@@ -9,6 +9,17 @@ export const MODELS = {
 } as const satisfies Record<string, { family: Engine; repo: string; sizeMb: number; downloadMb: number; fallback: string | null }>;
 
 export type ModelName = keyof typeof MODELS;
+/**
+ * Which Moonshine model to start with. In the Android app the service saves all audio, so the
+ * transcript may trail and catch up: it always uses Base (Tiny guessed too many words on phones).
+ * Elsewhere a remembered slow-device switch or a low-memory phone starts on Tiny.
+ */
+export function pickMoonshine(i: { nativeApp: boolean; rememberedTiny: boolean; deviceMemoryGb?: number }): ModelName {
+  if (i.nativeApp) return "moonshine-base";
+  if (i.rememberedTiny) return "moonshine-tiny";
+  return i.deviceMemoryGb !== undefined && i.deviceMemoryGb <= 2 ? "moonshine-tiny" : "moonshine-base";
+}
+
 
 /** Whisper languages offered on the Record screen. "auto" detects the language of each phrase. */
 export const WHISPER_LANGUAGES = [
