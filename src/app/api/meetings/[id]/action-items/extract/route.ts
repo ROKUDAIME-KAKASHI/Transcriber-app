@@ -1,6 +1,5 @@
-import { generateText } from "ai";
 import { z } from "zod";
-import { summaryModel } from "@/lib/ai";
+import { generateAiText } from "@/lib/aiText";
 import { aiFailure } from "@/lib/aiErrors";
 import { prisma } from "@/lib/prisma";
 import { getUserId, unauthorized } from "@/lib/auth";
@@ -84,8 +83,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       Array.from({ length: Math.min(CHUNK_CONCURRENCY, chunks.length) }, async () => {
         while (next < chunks.length) {
           const i = next++;
-          const r = await generateText({
-            model: summaryModel("glm"),
+          const r = await generateAiText("POST /api/meetings/[id]/action-items/extract", "glm", {
             system: (TRANSCRIPT_DATA_RULE + UNTRUSTED_LABELS_NOTE).trim(),
             prompt: buildActionItemsPrompt(wrapTranscript(chunks[i])),
             maxOutputTokens: 4000,

@@ -1,7 +1,6 @@
-import { generateText } from "ai";
 import { logServerError } from "@/lib/serverLog";
 import { z } from "zod";
-import { summaryModel } from "@/lib/ai";
+import { generateAiText } from "@/lib/aiText";
 import { aiFailure } from "@/lib/aiErrors";
 import { getUserId, unauthorized } from "@/lib/auth";
 import { parseAiNames, validateAiSuggestions } from "@/lib/nameDetect";
@@ -49,11 +48,10 @@ export async function POST(req: Request) {
     : "";
 
   try {
-    const result = await generateText({
-      model: summaryModel(model),
+    const result = await generateAiText("POST /api/speaker-names", model, {
       system: NAMES_PROMPT,
       prompt: `${namedNote}\nTranscript:\n\n${transcript}`,
-      maxOutputTokens: 800,
+      maxOutputTokens: 3000, // GLM's hidden thinking counts towards this
       maxRetries: 1,
       abortSignal: AbortSignal.timeout(45_000),
     });

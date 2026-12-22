@@ -1,6 +1,5 @@
-import { generateText } from "ai";
 import { logServerError } from "@/lib/serverLog";
-import { summaryModel } from "@/lib/ai";
+import { generateAiText } from "@/lib/aiText";
 import { aiFailure } from "@/lib/aiErrors";
 import { getUserId, unauthorized } from "@/lib/auth";
 import { FailureLimiter } from "@/lib/adminAuthCore";
@@ -21,8 +20,7 @@ export async function POST(req: Request) {
   if (!body.success) return Response.json({ error: "Invalid request" }, { status: 400 });
 
   try {
-    const r = await generateText({
-      model: summaryModel("glm"),
+    const r = await generateAiText("POST /api/agenda/polish", "glm", {
       prompt: buildPolishPrompt(body.data.draft),
       maxOutputTokens: 3000,
       maxRetries: 1,

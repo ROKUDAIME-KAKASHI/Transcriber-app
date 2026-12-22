@@ -1,6 +1,5 @@
-import { generateText } from "ai";
 import { z } from "zod";
-import { summaryModel } from "@/lib/ai";
+import { generateAiText } from "@/lib/aiText";
 import { aiFailure } from "@/lib/aiErrors";
 import { getUserId, unauthorized } from "@/lib/auth";
 import { isFlagOn } from "@/lib/flags";
@@ -53,8 +52,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const haystack = meeting.parts.map((p) => p.text).join("\n");
 
   try {
-    const r = await generateText({
-      model: summaryModel("glm"),
+    const r = await generateAiText("POST /api/meetings/[id]/ask", "glm", {
       system: ASK_SYSTEM,
       prompt: askPrompt({
         title: meeting.title,
@@ -62,7 +60,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         context: renderContext(picked),
         history: trimHistory(body.data.history),
       }),
-      maxOutputTokens: 800,
+      maxOutputTokens: 3000, // GLM's hidden thinking counts towards this
       maxRetries: 1,
       abortSignal: AbortSignal.timeout(45_000),
     });

@@ -1,6 +1,5 @@
-import { generateText } from "ai";
 import { z } from "zod";
-import { summaryModel } from "@/lib/ai";
+import { generateAiText } from "@/lib/aiText";
 import { aiFailure } from "@/lib/aiErrors";
 import { DEFAULT_SUMMARY_MODEL } from "@/lib/aiModels";
 import { prisma } from "@/lib/prisma";
@@ -79,12 +78,10 @@ async function run(userId: string, id: string, opts: z.infer<typeof Body>): Prom
   const multiSpeaker = new Set(meeting.parts.map((p) => p.speaker)).size > 1;
   const raw = transcriptToText(meeting.parts, { names: meeting.names, multiSpeaker, forAi: true });
   const header = `Meeting: ${oneLine(meeting.title)}\nLength: ${Math.round(meeting.durationSec / 60)} min`;
-  const model = summaryModel(opts.model);
 
   try {
     if (opts.only === "summary") {
-      const r = await generateText({
-        model,
+      const r = await generateAiText("POST /api/meetings/[id]/generate", opts.model, {
         system: summarySystem(),
         prompt: combinedPrompt(header, capTranscript(raw)),
         maxOutputTokens: 1500,
@@ -110,8 +107,7 @@ async function run(userId: string, id: string, opts: z.infer<typeof Body>): Prom
       planBlock = "";
     }
 
-    const r = await generateText({
-      model,
+    const r = await generateAiText("POST /api/meetings/[id]/generate", opts.model, {
       system: combinedSystem(opts.template, planBlock),
       prompt: combinedPrompt(header, raw),
       maxOutputTokens: 8000,

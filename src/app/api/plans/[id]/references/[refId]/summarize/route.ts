@@ -1,5 +1,4 @@
-import { generateText } from "ai";
-import { summaryModel } from "@/lib/ai";
+import { generateAiText } from "@/lib/aiText";
 import { aiFailure } from "@/lib/aiErrors";
 import { prisma } from "@/lib/prisma";
 import { getUserId, unauthorized } from "@/lib/auth";
@@ -46,8 +45,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   try {
     const lists: RefPoint[][] = [];
     for (const chunk of chunks) {
-      const r = await generateText({
-        model: summaryModel("glm"),
+      const r = await generateAiText("POST /api/plans/[id]/references/[refId]/summarize", "glm", {
         prompt: buildPointsPrompt(chunk),
         maxOutputTokens: 2500,
         maxRetries: 1,
