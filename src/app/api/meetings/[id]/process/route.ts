@@ -1,7 +1,6 @@
-import { generateText } from "ai";
 import { logServerError } from "@/lib/serverLog";
 import { z } from "zod";
-import { summaryModel } from "@/lib/ai";
+import { generateAiText } from "@/lib/aiText";
 import { aiFailure, unwrapFence } from "@/lib/aiErrors";
 import { DEFAULT_SUMMARY_MODEL } from "@/lib/aiModels";
 import { prisma } from "@/lib/prisma";
@@ -155,21 +154,21 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       // Step 1: detailed notes per part (in order), a couple at a time.
       const chunks = splitIntoChunks(parts);
       const notes = await mapLimit(chunks, CHUNK_CONCURRENCY, async (chunk, i) => {
-        const r = await generateText({
-          model: summaryModel(model),
+        const r = await generateAiText("POST /api/meetings/[id]/process", model, {
           maxOutputTokens: 4000,
           maxRetries: 2,
           abortSignal: AbortSignal.timeout(180_000),
           system: NOTES_PROMPT + TRANSCRIPT_DATA_RULE + UNTRUSTED_LABELS_NOTE,
           prompt: `Part ${i + 1} of ${chunks.length}${multiSpeaker ? " (speaker labels are consistent across parts)" : ""}:\n\n${wrapTranscript(transcriptToText(chunk, { names, multiSpeaker, forAi: true }))}`,
         });
+        // A silently missing part would leave a hole in the minutes.
+        if (!r.text.trim()) throw new Error("The AI returned an empty response.");
         return `## Part ${i + 1} of ${chunks.length}\n\n${r.text.trim()}`;
       });
       // Step 2: the document, written from the notes.
       prompt = `${header}\n\nThe transcript was too long to include, so here are detailed notes taken from each consecutive part of it (times are into the meeting). Write the document from these notes; merge topics that span parts.\n\n${wrapTranscript(notes.join("\n\n"))}`;
     }
-    const result = await generateText({
-      model: summaryModel(model),
+    const result = await generateAiText("POST /api/meetings/[id]/process", model, {
       maxOutputTokens: 16000,
       maxRetries: 1,
       abortSignal: AbortSignal.timeout(240_000),
